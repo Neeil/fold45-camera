@@ -1,0 +1,875 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fold45 — 4×5 极简紧凑折叠大画幅相机 3D 概念原型</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    canvas { touch-action: none; display: block; }
+    input[type="range"] {
+      height: 6px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0">
+  <div class="max-w-7xl mx-auto p-3 sm:p-4 space-y-3">
+    <!-- Header Bar -->
+    <header class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--border)]">
+      <div>
+        <div class="flex items-center gap-2">
+          <h1 class="text-base sm:text-lg font-semibold tracking-tight">Fold45 · 4×5 极简紧凑折叠大画幅相机</h1>
+          <span class="px-2 py-0.5 text-xs font-mono rounded-full bg-[var(--card)] border border-[var(--border)] text-[var(--muted-foreground)]">v0.1 概念原型</span>
+        </div>
+        <p class="text-xs text-[var(--muted-foreground)] mt-0.5">CNC 6061 铝合金 + 3K 碳纤维板 + PA12-CF 3D打印 · 兼容标准 4×5 国际后背 &amp; Linhof 镜头板</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-1.5">
+        <button id="btnPlayFold" class="px-3 py-1.5 text-xs font-medium rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition cursor-pointer">
+          ▶ 演示折叠 / 展开
+        </button>
+        <button id="btnReset" class="px-2.5 py-1.5 text-xs rounded-md bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] hover:opacity-80 transition cursor-pointer">
+          重置状态
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Layout: 3D Viewport + Control Panel -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
+      <!-- 3D Viewport Card -->
+      <div class="lg:col-span-8 bg-[var(--card)] border border-[var(--border)] rounded-xl overflow-hidden flex flex-col">
+        <!-- Viewport Toolbar -->
+        <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 border-b border-[var(--border)] text-xs">
+          <div class="flex flex-wrap items-center gap-1">
+            <span class="text-[var(--muted-foreground)] mr-1">视角:</span>
+            <button data-view="iso" class="view-btn px-2 py-1 rounded bg-[var(--background)] border border-[var(--border)] hover:opacity-80 cursor-pointer">3/4 透视</button>
+            <button data-view="side" class="view-btn px-2 py-1 rounded bg-[var(--background)] border border-[var(--border)] hover:opacity-80 cursor-pointer">右侧视图</button>
+            <button data-view="front" class="view-btn px-2 py-1 rounded bg-[var(--background)] border border-[var(--border)] hover:opacity-80 cursor-pointer">前视图</button>
+            <button data-view="top" class="view-btn px-2 py-1 rounded bg-[var(--background)] border border-[var(--border)] hover:opacity-80 cursor-pointer">俯视图</button>
+            <button data-view="back" class="view-btn px-2 py-1 rounded bg-[var(--background)] border border-[var(--border)] hover:opacity-80 cursor-pointer">4×5 后背</button>
+          </div>
+          <div class="flex items-center gap-3">
+            <label class="flex items-center gap-1.5 cursor-pointer select-none">
+              <input id="chkLens" type="checkbox" checked class="accent-[var(--primary)]" />
+              <span>150mm 镜头</span>
+            </label>
+            <label class="flex items-center gap-1.5 cursor-pointer select-none">
+              <input id="chkWire" type="checkbox" class="accent-[var(--primary)]" />
+              <span>CAD 线框</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Canvas Container -->
+        <div class="relative w-full h-[380px] sm:h-[480px] lg:h-[540px] select-none">
+          <canvas id="viewport" class="w-full h-full cursor-grab active:cursor-grabbing"></canvas>
+
+          <!-- Top-left Live Spec HUD -->
+          <div class="pointer-events-none absolute top-3 left-3 px-2.5 py-2 rounded-lg bg-[var(--background)]/85 backdrop-blur border border-[var(--border)] text-xs font-mono space-y-1">
+            <div class="flex items-center gap-2">
+              <span class="text-[var(--muted-foreground)]">状态:</span>
+              <span id="hudState" class="font-semibold text-[var(--foreground)]">完全展开 · 拍摄就绪</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="text-[var(--muted-foreground)]">包络:</span>
+              <span id="hudEnvelope" class="tabular-nums">172 × 172 × 215 mm</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="text-[var(--muted-foreground)]">法兰距:</span>
+              <span id="hudFlange" class="tabular-nums">150 mm (标头)</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="text-[var(--muted-foreground)]">目标重量:</span>
+              <span class="tabular-nums">~1.09 kg (机身)</span>
+            </div>
+          </div>
+
+          <!-- Bottom-left Interaction Hint -->
+          <div class="pointer-events-none absolute bottom-2.5 left-3 text-xs text-[var(--muted-foreground)] bg-[var(--background)]/75 px-2 py-1 rounded border border-[var(--border)]">
+            左键拖拽旋转 · 滚轮缩放 · 双击重置视角
+          </div>
+
+          <!-- Bottom-right Material Legend -->
+          <div class="pointer-events-none hidden sm:flex absolute bottom-2.5 right-3 items-center gap-2.5 px-2.5 py-1 rounded bg-[var(--background)]/80 border border-[var(--border)] text-xs">
+            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm inline-block" style="background:#2a3038"></span>碳纤维</span>
+            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm inline-block" style="background:#6d7887"></span>CNC 铝合金</span>
+            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm inline-block" style="background:#d4a24c"></span>锁紧手轮</span>
+            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm inline-block" style="background:#3e434d"></span>PA12-CF打印</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Controls & Engineering Info Panel -->
+      <div class="lg:col-span-4 space-y-3">
+        <!-- Kinematics Controls -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5 space-y-3.5">
+          <div class="flex items-center justify-between border-b border-[var(--border)] pb-2">
+            <h2 class="text-sm font-semibold">机构运动学控制</h2>
+            <span class="text-xs text-[var(--muted-foreground)] font-mono">实时校验</span>
+          </div>
+
+          <!-- Fold / Unfold -->
+          <div class="space-y-1">
+            <div class="flex justify-between text-xs">
+              <label for="sldFold" class="font-medium">展开 / 折叠机构</label>
+              <span id="valFold" class="font-mono tabular-nums text-[var(--muted-foreground)]">100%</span>
+            </div>
+            <input id="sldFold" type="range" min="0" max="100" value="100" class="w-full accent-[var(--primary)]" />
+            <div class="flex justify-between text-xs text-[var(--muted-foreground)]">
+              <span>折叠 (48mm厚)</span>
+              <span>底板下翻</span>
+              <span>前组立起</span>
+            </div>
+          </div>
+
+          <!-- Extension / Focus -->
+          <div class="space-y-1">
+            <div class="flex justify-between text-xs">
+              <label for="sldExt" class="font-medium">皮腔延伸 / 对焦法兰距</label>
+              <span id="valExt" class="font-mono tabular-nums text-[var(--muted-foreground)]">150 mm</span>
+            </div>
+            <input id="sldExt" type="range" min="65" max="260" value="150" class="w-full accent-[var(--primary)]" />
+            <div class="flex justify-between text-xs text-[var(--muted-foreground)]">
+              <span>65mm (广角)</span>
+              <span>150mm</span>
+              <span>260mm (长焦)</span>
+            </div>
+          </div>
+
+          <!-- Front Rise / Fall -->
+          <div class="space-y-1">
+            <div class="flex justify-between text-xs">
+              <label for="sldRise" class="font-medium">前组升降 (Rise / Fall)</label>
+              <span id="valRise" class="font-mono tabular-nums text-[var(--muted-foreground)]">0 mm</span>
+            </div>
+            <input id="sldRise" type="range" min="-18" max="32" value="0" class="w-full accent-[var(--primary)]" />
+          </div>
+
+          <!-- Front Tilt -->
+          <div class="space-y-1">
+            <div class="flex justify-between text-xs">
+              <label for="sldTilt" class="font-medium">前组中心轴俯仰 (Axis Tilt)</label>
+              <span id="valTilt" class="font-mono tabular-nums text-[var(--muted-foreground)]">0°</span>
+            </div>
+            <input id="sldTilt" type="range" min="-25" max="25" value="0" class="w-full accent-[var(--primary)]" />
+          </div>
+
+          <!-- Front Shift -->
+          <div class="space-y-1">
+            <div class="flex justify-between text-xs">
+              <label for="sldShift" class="font-medium">前组左右平移 (Shift)</label>
+              <span id="valShift" class="font-mono tabular-nums text-[var(--muted-foreground)]">0 mm</span>
+            </div>
+            <input id="sldShift" type="range" min="-12" max="12" value="0" class="w-full accent-[var(--primary)]" />
+          </div>
+
+          <!-- Exploded View -->
+          <div class="space-y-1 pt-2 border-t border-[var(--border)]">
+            <div class="flex justify-between text-xs">
+              <label for="sldExplode" class="font-medium">装配爆炸图 (Exploded View)</label>
+              <span id="valExplode" class="font-mono tabular-nums text-[var(--muted-foreground)]">0%</span>
+            </div>
+            <input id="sldExplode" type="range" min="0" max="100" value="0" class="w-full accent-[var(--primary)]" />
+          </div>
+        </div>
+
+        <!-- Engineering Specs Summary -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5 space-y-2.5 text-xs">
+          <h2 class="text-sm font-semibold border-b border-[var(--border)] pb-1.5">核心工程参数</h2>
+          <div class="grid grid-cols-2 gap-2">
+            <div class="p-2 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+              <div class="text-[var(--muted-foreground)]">折叠包络</div>
+              <div class="font-mono font-semibold mt-0.5">172×172×48 mm</div>
+            </div>
+            <div class="p-2 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+              <div class="text-[var(--muted-foreground)]">焦平面基准 (T)</div>
+              <div class="font-mono font-semibold mt-0.5">5.00 ± 0.15 mm</div>
+            </div>
+            <div class="p-2 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+              <div class="text-[var(--muted-foreground)]">后背接口</div>
+              <div class="font-mono font-semibold mt-0.5">4×5 Graflok 旋转</div>
+            </div>
+            <div class="p-2 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+              <div class="text-[var(--muted-foreground)]">镜头板标准</div>
+              <div class="font-mono font-semibold mt-0.5">Linhof 96×99 mm</div>
+            </div>
+          </div>
+          <div class="text-[var(--muted-foreground)] leading-relaxed pt-1">
+            结构亮点：3mm 碳纤维底板折叠后即作前保护盖；皮腔压缩至 18mm；底部集成 38mm Arca-Swiss 燕尾槽；前组采用 CNC 6061 U 型架保证高刚性与零虚位。
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // Pure-JS 3D CAD Concept Engine for Fold45 Large Format Camera
+    // Coordinate System (mm): X = Right, Y = Up, Z = Forward (toward lens)
+    // Origin (0,0,0) = Bottom-center of Rear Standard front mating plane
+    // =========================================================================
+
+    const canvas = document.getElementById('viewport');
+    const ctx = canvas.getContext('2d');
+
+    const state = {
+      yaw: -0.62,
+      pitch: 0.34,
+      zoom: 1.05,
+      fold: 1.0,       // 0 = folded (48mm), 1 = unfolded
+      extension: 150,  // 65..260 mm flange distance
+      rise: 0,         // -18..+32 mm
+      tilt: 0,         // -25..+25 deg
+      shift: 0,        // -12..+12 mm
+      explode: 0.0,    // 0..1
+      showLens: true,
+      wireframe: false,
+      animating: false,
+      animTarget: 0
+    };
+
+    // UI Elements
+    const sldFold = document.getElementById('sldFold');
+    const sldExt = document.getElementById('sldExt');
+    const sldRise = document.getElementById('sldRise');
+    const sldTilt = document.getElementById('sldTilt');
+    const sldShift = document.getElementById('sldShift');
+    const sldExplode = document.getElementById('sldExplode');
+    const chkLens = document.getElementById('chkLens');
+    const chkWire = document.getElementById('chkWire');
+    const btnPlayFold = document.getElementById('btnPlayFold');
+    const btnReset = document.getElementById('btnReset');
+
+    const valFold = document.getElementById('valFold');
+    const valExt = document.getElementById('valExt');
+    const valRise = document.getElementById('valRise');
+    const valTilt = document.getElementById('valTilt');
+    const valShift = document.getElementById('valShift');
+    const valExplode = document.getElementById('valExplode');
+    const hudState = document.getElementById('hudState');
+    const hudEnvelope = document.getElementById('hudEnvelope');
+    const hudFlange = document.getElementById('hudFlange');
+
+    // Materials Palette
+    const MAT = {
+      carbon:      { r: 42,  g: 48,  b: 56,  edge: '#5a6575', spec: 0.25 },
+      aluDark:     { r: 78,  g: 86,  b: 98,  edge: '#9aa7b8', spec: 0.45 },
+      aluSilver:   { r: 175, g: 185, b: 196, edge: '#dde4ec', spec: 0.65 },
+      brass:       { r: 212, g: 162, b: 76,  edge: '#f0cf85', spec: 0.75 },
+      printed:     { r: 58,  g: 63,  b: 72,  edge: '#7c8594', spec: 0.15 },
+      bellowsOut:  { r: 30,  g: 32,  b: 37,  edge: '#4d535e', spec: 0.10 },
+      bellowsIn:   { r: 20,  g: 22,  b: 26,  edge: '#383d46', spec: 0.08 },
+      glass:       { r: 150, g: 195, b: 210, edge: '#cce8f2', spec: 0.80, alpha: 0.45 },
+      lensGlass:   { r: 75,  g: 135, b: 190, edge: '#b5d9ff', spec: 0.90, alpha: 0.78 },
+      lensBarrel:  { r: 34,  g: 38,  b: 44,  edge: '#656e7a', spec: 0.40 },
+      redAccent:   { r: 205, g: 68,  b: 58,  edge: '#eb8c85', spec: 0.35 }
+    };
+
+    // 3D Vector & Matrix Helpers
+    function vSub(a, b) { return [a[0]-b[0], a[1]-b[1], a[2]-b[2]]; }
+    function vAdd(a, b) { return [a[0]+b[0], a[1]+b[1], a[2]+b[2]]; }
+    function vCross(a, b) {
+      return [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]];
+    }
+    function vDot(a, b) { return a[0]*b[0] + a[1]*b[1] + a[2]*b[2]; }
+    function vNorm(a) {
+      const l = Math.hypot(a[0], a[1], a[2]) || 1;
+      return [a[0]/l, a[1]/l, a[2]/l];
+    }
+    function rotX(p, a) {
+      const c = Math.cos(a), s = Math.sin(a);
+      return [p[0], p[1]*c - p[2]*s, p[1]*s + p[2]*c];
+    }
+    function rotY(p, a) {
+      const c = Math.cos(a), s = Math.sin(a);
+      return [p[0]*c + p[2]*s, p[1], -p[0]*s + p[2]*c];
+    }
+    function lerp(a, b, t) { return a + (b - a) * t; }
+    function clamp(v, mn, mx) { return Math.max(mn, Math.min(mx, v)); }
+    function smoothstep(t) { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }
+
+    // Geometry Builders
+    function addBox(faces, cx, cy, cz, w, h, d, mat, transformFn) {
+      const hw = w/2, hh = h/2, hd = d/2;
+      const pts = [
+        [cx-hw, cy-hh, cz-hd], [cx+hw, cy-hh, cz-hd],
+        [cx+hw, cy+hh, cz-hd], [cx-hw, cy+hh, cz-hd],
+        [cx-hw, cy-hh, cz+hd], [cx+hw, cy-hh, cz+hd],
+        [cx+hw, cy+hh, cz+hd], [cx-hw, cy+hh, cz+hd]
+      ].map(p => transformFn ? transformFn(p) : p);
+
+      const quads = [
+        [0,3,2,1], // -Z
+        [4,5,6,7], // +Z
+        [0,1,5,4], // -Y
+        [3,7,6,2], // +Y
+        [0,4,7,3], // -X
+        [1,2,6,5]  // +X
+      ];
+      for (const q of quads) {
+        faces.push({ pts: q.map(i => pts[i]), mat });
+      }
+    }
+
+    function addFrame(faces, cx, cy, cz, outerW, outerH, innerW, innerH, depth, mat, transformFn) {
+      const sideW = (outerW - innerW) / 2;
+      const topH = (outerH - innerH) / 2;
+      // Top & Bottom bars
+      addBox(faces, cx, cy + (innerH + topH)/2, cz, outerW, topH, depth, mat, transformFn);
+      addBox(faces, cx, cy - (innerH + topH)/2, cz, outerW, topH, depth, mat, transformFn);
+      // Left & Right bars
+      addBox(faces, cx - (innerW + sideW)/2, cy, cz, sideW, innerH, depth, mat, transformFn);
+      addBox(faces, cx + (innerW + sideW)/2, cy, cz, sideW, innerH, depth, mat, transformFn);
+    }
+
+    function addCylinderZ(faces, cx, cy, cz, r, len, segs, mat, transformFn) {
+      const z0 = cz - len/2, z1 = cz + len/2;
+      const ring0 = [], ring1 = [];
+      for (let i = 0; i < segs; i++) {
+        const a = (i / segs) * Math.PI * 2;
+        const x = cx + Math.cos(a) * r;
+        const y = cy + Math.sin(a) * r;
+        ring0.push(transformFn ? transformFn([x, y, z0]) : [x, y, z0]);
+        ring1.push(transformFn ? transformFn([x, y, z1]) : [x, y, z1]);
+      }
+      for (let i = 0; i < segs; i++) {
+        const n = (i + 1) % segs;
+        faces.push({ pts: [ring0[i], ring0[n], ring1[n], ring1[i]], mat });
+      }
+      // Front & back caps
+      faces.push({ pts: [...ring1], mat });
+      faces.push({ pts: [...ring0].reverse(), mat });
+    }
+
+    function addCylinderX(faces, cx, cy, cz, r, len, segs, mat, transformFn) {
+      const x0 = cx - len/2, x1 = cx + len/2;
+      const ring0 = [], ring1 = [];
+      for (let i = 0; i < segs; i++) {
+        const a = (i / segs) * Math.PI * 2;
+        const y = cy + Math.cos(a) * r;
+        const z = cz + Math.sin(a) * r;
+        ring0.push(transformFn ? transformFn([x0, y, z]) : [x0, y, z]);
+        ring1.push(transformFn ? transformFn([x1, y, z]) : [x1, y, z]);
+      }
+      for (let i = 0; i < segs; i++) {
+        const n = (i + 1) % segs;
+        faces.push({ pts: [ring0[i], ring1[i], ring1[n], ring0[n]], mat });
+      }
+      faces.push({ pts: [...ring1], mat });
+      faces.push({ pts: [...ring0].reverse(), mat });
+    }
+
+    // Build Complete Camera Assembly for Current Kinematic State
+    function buildCameraScene() {
+      const faces = [];
+      const fold = state.fold;
+      const exp = state.explode;
+
+      // Folding choreography:
+      // 0.00 -> 0.45: Base bed opens from -90 deg (vertical cover) to 0 deg (horizontal)
+      // 0.45 -> 0.78: Front standard U-frame swings upright from +90 deg to 0 deg
+      // 0.78 -> 1.00: Front standard slides forward to target extension & applies movements
+      const bedOpenT = smoothstep(fold / 0.45);
+      const uSwingT  = smoothstep((fold - 0.45) / 0.33);
+      const slideT   = smoothstep((fold - 0.78) / 0.22);
+
+      const bedAngle = lerp(-Math.PI / 2, 0, bedOpenT);
+      const uFoldAngle = lerp(Math.PI / 2, 0, uSwingT);
+
+      // Effective movements only active when unfolded
+      const effRise = state.rise * slideT;
+      const effShift = state.shift * slideT;
+      const effTilt = (state.tilt * Math.PI / 180) * slideT;
+
+      // Hinge position: bottom of rear cavity (Z = 27)
+      const hingeY = 0;
+      const hingeZ = 27;
+
+      // Slide along bed: folded at z=16, unfolded at extension - 27 (from film plane Z=-5 -> board at Z=extension-5)
+      const targetBedSlide = state.extension - 5 - hingeZ;
+      const bedSlide = lerp(18, targetBedSlide, slideT);
+
+      // Exploded offsets
+      const expRearGlass = -55 * exp;
+      const expRearFrame = -25 * exp;
+      const expBedY      = -35 * exp;
+      const expFrontZ    =  45 * exp;
+      const expLensZ     =  75 * exp;
+
+      // Transform Helpers
+      const toRearGlass = p => [p[0], p[1], p[2] + expRearGlass];
+      const toRearFrame = p => [p[0], p[1], p[2] + expRearFrame];
+
+      const toBed = p => {
+        const r = rotX(p, bedAngle);
+        return [r[0], r[1] + hingeY + expBedY, r[2] + hingeZ];
+      };
+
+      const toFrontCarriage = p => {
+        // Local coords relative to U-frame base pivot at (0, 7, bedSlide) on bed
+        const local = [p[0], p[1] + 7, p[2] + bedSlide + expFrontZ];
+        return toBed(local);
+      };
+
+      const toFrontU = p => {
+        // Rotate U-frame around its base pivot
+        const r = rotX(p, uFoldAngle);
+        return toFrontCarriage(r);
+      };
+
+      const toFrontCarrier = p => {
+        // Carrier sits at optical axis height Y = 77 above U-frame base (7 + 77 = 84 = rear center!)
+        const tilted = rotX(p, effTilt);
+        return toFrontU([tilted[0] + effShift, tilted[1] + 77 + effRise, tilted[2]]);
+      };
+
+      // -----------------------------------------------------------------------
+      // 1. REAR STANDARD (4x5 International Graflok Back)
+      // -----------------------------------------------------------------------
+      // Main CNC 6061 Aluminum Rear Frame (168x168, depth 14mm: Z = -14..0)
+      addFrame(faces, 0, 84, -7, 168, 168, 134, 134, 14, MAT.aluDark, toRearFrame);
+      // Carbon Fiber Side Stiffener Trim on Rear Frame
+      addBox(faces, -85, 84, -7, 2.5, 164, 12, MAT.carbon, toRearFrame);
+      addBox(faces,  85, 84, -7, 2.5, 164, 12, MAT.carbon, toRearFrame);
+      // Rear 3D-Printed PA12-CF Bellows Mounting Frame (Z = 0..4)
+      addFrame(faces, 0, 84, 2, 146, 146, 132, 132, 4, MAT.printed, toRearFrame);
+      // Top Folding Latch Catch (Brass)
+      addBox(faces, 0, 170, 0, 26, 5, 10, MAT.brass, toRearFrame);
+      // Twin Hinge Blocks at Bottom of Rear Frame
+      addBox(faces, -68, 3, 14, 14, 10, 28, MAT.aluSilver, toRearFrame);
+      addBox(faces,  68, 3, 14, 14, 10, 28, MAT.aluSilver, toRearFrame);
+
+      // 4x5 Ground Glass Frame & Graflok Sliders (Z = -18..-14)
+      addFrame(faces, 0, 84, -16, 152, 152, 122, 98, 4, MAT.carbon, toRearGlass);
+      // Etched Ground Glass Pane
+      addBox(faces, 0, 84, -16, 122, 98, 1.5, MAT.glass, toRearGlass);
+      // Graflok Locking Bars (Top & Bottom Aluminum)
+      addBox(faces, 0, 154, -19, 90, 6, 3, MAT.aluSilver, toRearGlass);
+      addBox(faces, 0,  14, -19, 90, 6, 3, MAT.aluSilver, toRearGlass);
+      // Corner Quick-Release Knobs
+      for (const sx of [-70, 70]) {
+        for (const sy of [14, 154]) {
+          addCylinderZ(faces, sx, sy, -19, 4.5, 4, 8, MAT.brass, toRearGlass);
+        }
+      }
+
+      // -----------------------------------------------------------------------
+      // 2. BASE BED (3K Carbon Fiber Plate + CNC Dual Rails + Arca-Swiss)
+      // -----------------------------------------------------------------------
+      // Main 3mm Carbon Fiber Drop-Bed Plate (172 x 172 mm)
+      addBox(faces, 0, -1.5, 86, 172, 3, 172, MAT.carbon, toBed);
+      // CNC Aluminum Perimeter Side Stiffeners
+      addBox(faces, -84, 1.5, 86, 4, 6, 170, MAT.aluDark, toBed);
+      addBox(faces,  84, 1.5, 86, 4, 6, 170, MAT.aluDark, toBed);
+      // Front Endcap Bar
+      addBox(faces, 0, 1.5, 170, 172, 6, 5, MAT.aluDark, toBed);
+      // Twin Precision Linear Rails (X = ±58)
+      addBox(faces, -58, 4, 88, 9, 6, 160, MAT.aluSilver, toBed);
+      addBox(faces,  58, 4, 88, 9, 6, 160, MAT.aluSilver, toBed);
+
+      // Telescoping Inner Extension Rails (emerge when bedSlide > 155)
+      const teleOut = Math.max(0, bedSlide - 145);
+      if (teleOut > 1) {
+        addBox(faces, -58, 4, 168 + teleOut/2, 6, 4.5, teleOut + 12, MAT.aluSilver, toBed);
+        addBox(faces,  58, 4, 168 + teleOut/2, 6, 4.5, teleOut + 12, MAT.aluSilver, toBed);
+      }
+
+      // Center Leadscrew & Brass Focus Knobs
+      addCylinderZ(faces, 0, 3.5, 88, 2.5, 162, 6, MAT.aluSilver, toBed);
+      addCylinderX(faces,  92, 2, 162, 9, 10, 10, MAT.brass, toBed);
+      addCylinderX(faces, -92, 2, 162, 9, 10, 10, MAT.brass, toBed);
+
+      // Integrated 38mm Arca-Swiss CNC Tripod Plate underneath bed
+      addBox(faces, 0, -5.5, 72, 54, 5, 68, MAT.aluDark, toBed);
+      addBox(faces, 0, -8.5, 72, 38, 2.5, 68, MAT.aluSilver, toBed);
+
+      // Hinge Pin Axis
+      addCylinderX(faces, 0, 0, 0, 2.5, 164, 8, MAT.aluSilver, toBed);
+
+      // -----------------------------------------------------------------------
+      // 3. FRONT STANDARD (CNC U-Frame + Linhof Technika Carrier + Movements)
+      // -----------------------------------------------------------------------
+      // Sliding Rail Carriage Base
+      addBox(faces, 0, 2.5, 0, 130, 5, 18, MAT.aluDark, toFrontCarriage);
+      // Carriage Lock Thumbscrew
+      addCylinderX(faces, 70, 3, 0, 5.5, 8, 8, MAT.brass, toFrontCarriage);
+
+      // CNC 6061 Aluminum U-Frame (Left & Right Vertical Arms with Rise Slots)
+      addBox(faces, 0, 3, 0, 122, 6, 8, MAT.aluDark, toFrontU); // bottom crossbar
+      addBox(faces, -58, 66, 0, 7, 126, 9, MAT.aluDark, toFrontU); // left arm
+      addBox(faces,  58, 66, 0, 7, 126, 9, MAT.aluDark, toFrontU); // right arm
+      // Machined Rise Slot Accent Strips
+      addBox(faces, -58, 72, 0, 8, 68, 3, MAT.aluSilver, toFrontU);
+      addBox(faces,  58, 72, 0, 8, 68, 3, MAT.aluSilver, toFrontU);
+      // Rise / Tilt Knurled Brass Lock Knobs on both sides
+      addCylinderX(faces, -67, 77 + effRise, 0, 7, 10, 10, MAT.brass, toFrontU);
+      addCylinderX(faces,  67, 77 + effRise, 0, 7, 10, 10, MAT.brass, toFrontU);
+
+      // Front Lens Standard Carrier (holds 96x99mm Linhof Technika board)
+      addFrame(faces, 0, 0, 0, 106, 109, 82, 82, 7, MAT.aluDark, toFrontCarrier);
+      // Front 3D-Printed Bellows Frame (behind carrier)
+      addFrame(faces, 0, 0, -5, 92, 92, 80, 80, 3.5, MAT.printed, toFrontCarrier);
+      // Linhof Technika 96x99mm Lens Board (Carbon Fiber + Red Index Dot)
+      addBox(faces, 0, 0, 4.5, 96, 99, 2.2, MAT.carbon, toFrontCarrier);
+      addBox(faces, 0, 51, 5.5, 22, 5, 3, MAT.aluSilver, toFrontCarrier); // Top board slide lock
+      addBox(faces, 36, 38, 6, 4, 4, 1, MAT.redAccent, toFrontCarrier);   // Alignment index
+
+      // Optional Simulated 150mm f/5.6 Large Format Lens (Copal #0 Shutter)
+      if (state.showLens && fold > 0.65) {
+        const toLens = p => toFrontCarrier([p[0], p[1], p[2] + expLensZ * 0.4]);
+        // Copal #0 Shutter Housing
+        addCylinderZ(faces, 0, 0, 12, 26, 14, 14, MAT.aluDark, toLens);
+        addCylinderZ(faces, 0, 0, 14, 27.5, 4, 14, MAT.aluSilver, toLens); // Speed ring
+        // Front Optical Barrel
+        addCylinderZ(faces, 0, 0, 26, 22, 16, 14, MAT.lensBarrel, toLens);
+        // Front Glass Element
+        addCylinderZ(faces, 0, 0, 34, 18, 2, 14, MAT.lensGlass, toLens);
+      }
+
+      // -----------------------------------------------------------------------
+      // 4. DYNAMIC PLEATED TAPERED BELLOWS (Connects Rear Frame to Front Frame)
+      // -----------------------------------------------------------------------
+      const pleats = 11;
+      const steps = pleats * 2;
+      const rings = [];
+
+      // Rear bellows opening corners (in world space)
+      const rW = 68, rH = 68;
+      const fW = 43, fH = 43;
+
+      const rearCorners = [
+        toRearFrame([-rW, 84 - rH, 4]),
+        toRearFrame([ rW, 84 - rH, 4]),
+        toRearFrame([ rW, 84 + rH, 4]),
+        toRearFrame([-rW, 84 + rH, 4])
+      ];
+      const frontCorners = [
+        toFrontCarrier([-fW, -fH, -6.5]),
+        toFrontCarrier([ fW, -fH, -6.5]),
+        toFrontCarrier([ fW,  fH, -6.5]),
+        toFrontCarrier([-fW,  fH, -6.5])
+      ];
+
+      // Measure bellows center distance to scale pleat depth gracefully
+      const rCenter = toRearFrame([0, 84, 4]);
+      const fCenter = toFrontCarrier([0, 0, -6.5]);
+      const bDist = Math.hypot(fCenter[0]-rCenter[0], fCenter[1]-rCenter[1], fCenter[2]-rCenter[2]);
+      const pleatScale = clamp(1 - (bDist - 18) / 360, 0.35, 1.0);
+
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        const isValley = (i % 2 === 1);
+        const inset = isValley ? (9.5 * pleatScale) : 0;
+        // Interpolate center & half-extents smoothly
+        const ring = [];
+        const c = [
+          lerp(rCenter[0], fCenter[0], t),
+          lerp(rCenter[1], fCenter[1], t),
+          lerp(rCenter[2], fCenter[2], t)
+        ];
+        for (let k = 0; k < 4; k++) {
+          const p = [
+            lerp(rearCorners[k][0], frontCorners[k][0], t),
+            lerp(rearCorners[k][1], frontCorners[k][1], t),
+            lerp(rearCorners[k][2], frontCorners[k][2], t)
+          ];
+          // Pull valley vertices inward toward local centerline
+          const dir = vSub(c, p);
+          const dl = Math.hypot(dir[0], dir[1], dir[2]) || 1;
+          ring.push([
+            p[0] + (dir[0] / dl) * inset,
+            p[1] + (dir[1] / dl) * inset,
+            p[2] + (dir[2] / dl) * inset
+          ]);
+        }
+        rings.push(ring);
+      }
+
+      for (let i = 0; i < steps; i++) {
+        const mat = (i % 2 === 0) ? MAT.bellowsOut : MAT.bellowsIn;
+        const r0 = rings[i], r1 = rings[i + 1];
+        for (let k = 0; k < 4; k++) {
+          const kn = (k + 1) % 4;
+          faces.push({ pts: [r0[k], r0[kn], r1[kn], r1[k]], mat });
+        }
+      }
+
+      return faces;
+    }
+
+    // =========================================================================
+    // 3D Renderer (Perspective Projection + Lighting + Painter's Sort)
+    // =========================================================================
+    function isLightTheme() {
+      return document.documentElement.classList.contains('light');
+    }
+
+    function resizeCanvas() {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+      canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function projectPoint(p, w, h) {
+      // Center orbit target around camera centroid
+      const target = [0, 78, state.fold > 0.5 ? 65 : 15];
+      let v = vSub(p, target);
+      v = rotY(v, state.yaw);
+      v = rotX(v, state.pitch);
+
+      const camDist = 620 / state.zoom;
+      const fov = Math.min(w, h) * 1.18;
+      const z = v[2] - camDist;
+      const scale = fov / Math.max(40, -z);
+
+      return {
+        x: w / 2 + v[0] * scale,
+        y: h / 2 - v[1] * scale,
+        z: v[2],
+        camV: v
+      };
+    }
+
+    function drawGrid(w, h, lightMode) {
+      ctx.save();
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = lightMode ? 'rgba(0,0,0,0.07)' : 'rgba(255,255,255,0.06)';
+      const step = 30;
+      const extent = 180;
+      const yFloor = -12;
+
+      for (let g = -extent; g <= extent; g += step) {
+        const a1 = projectPoint([g, yFloor, -extent + 70], w, h);
+        const a2 = projectPoint([g, yFloor,  extent + 70], w, h);
+        ctx.beginPath(); ctx.moveTo(a1.x, a1.y); ctx.lineTo(a2.x, a2.y); ctx.stroke();
+
+        const b1 = projectPoint([-extent, yFloor, g + 70], w, h);
+        const b2 = projectPoint([ extent, yFloor, g + 70], w, h);
+        ctx.beginPath(); ctx.moveTo(b1.x, b1.y); ctx.lineTo(b2.x, b2.y); ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function render() {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const w = rect.width, h = rect.height;
+      const lightMode = isLightTheme();
+
+      // Clear background with subtle studio radial vignette
+      const grad = ctx.createRadialGradient(w*0.5, h*0.45, 20, w*0.5, h*0.5, Math.max(w, h)*0.75);
+      if (lightMode) {
+        grad.addColorStop(0, '#f4f6f9');
+        grad.addColorStop(1, '#e2e7ef');
+      } else {
+        grad.addColorStop(0, '#1e222b');
+        grad.addColorStop(1, '#11141a');
+      }
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, w, h);
+
+      drawGrid(w, h, lightMode);
+
+      const faces = buildCameraScene();
+      const lightDir = vNorm([0.45, 0.72, 0.55]);
+      const rimDir   = vNorm([-0.6, 0.35, -0.7]);
+      const renderList = [];
+
+      for (const f of faces) {
+        const proj = f.pts.map(p => projectPoint(p, w, h));
+        // Compute face normal in camera space
+        const e1 = vSub(proj[1].camV, proj[0].camV);
+        const e2 = vSub(proj[2].camV, proj[0].camV);
+        const n = vNorm(vCross(e1, e2));
+
+        // Average depth for painter's sort
+        let avgZ = 0;
+        for (const p of proj) avgZ += p.z;
+        avgZ /= proj.length;
+
+        // Lighting (double-sided abs dot for bellows & thin plates)
+        const diff1 = Math.max(0, Math.abs(vDot(n, lightDir)));
+        const diff2 = Math.max(0, Math.abs(vDot(n, rimDir))) * 0.32;
+        const lum = clamp(0.32 + diff1 * 0.62 + diff2, 0.22, 1.18);
+
+        renderList.push({ proj, mat: f.mat, avgZ, lum });
+      }
+
+      // Sort back-to-front
+      renderList.sort((a, b) => a.avgZ - b.avgZ);
+
+      for (const item of renderList) {
+        const { proj, mat, lum } = item;
+        ctx.beginPath();
+        ctx.moveTo(proj[0].x, proj[0].y);
+        for (let i = 1; i < proj.length; i++) ctx.lineTo(proj[i].x, proj[i].y);
+        ctx.closePath();
+
+        if (!state.wireframe) {
+          const r = clamp(Math.round(mat.r * lum), 0, 255);
+          const g = clamp(Math.round(mat.g * lum), 0, 255);
+          const b = clamp(Math.round(mat.b * lum), 0, 255);
+          ctx.fillStyle = mat.alpha !== undefined
+            ? `rgba(${r},${g},${b},${mat.alpha})`
+            : `rgb(${r},${g},${b})`;
+          ctx.fill();
+          ctx.strokeStyle = mat.edge;
+          ctx.globalAlpha = 0.22;
+          ctx.lineWidth = 0.7;
+          ctx.stroke();
+          ctx.globalAlpha = 1.0;
+        } else {
+          ctx.strokeStyle = lightMode ? '#2b3545' : '#8ea4c4';
+          ctx.globalAlpha = 0.65;
+          ctx.lineWidth = 0.9;
+          ctx.stroke();
+          ctx.globalAlpha = 1.0;
+        }
+      }
+
+      updateHUD();
+    }
+
+    function updateHUD() {
+      const fPct = Math.round(state.fold * 100);
+      valFold.textContent = `${fPct}%`;
+      valExt.textContent = `${state.extension} mm`;
+      valRise.textContent = `${state.rise > 0 ? '+' : ''}${state.rise} mm`;
+      valTilt.textContent = `${state.tilt > 0 ? '+' : ''}${state.tilt}°`;
+      valShift.textContent = `${state.shift > 0 ? '+' : ''}${state.shift} mm`;
+      valExplode.textContent = `${Math.round(state.explode * 100)}%`;
+
+      if (fPct === 0) {
+        hudState.textContent = '完全折叠 · 便携收纳';
+        hudEnvelope.textContent = '172 × 172 × 48 mm';
+        hudFlange.textContent = '已锁紧 (皮腔压缩 18mm)';
+      } else if (fPct < 45) {
+        hudState.textContent = '展开阶段 1/3 · 底板下翻';
+        hudEnvelope.textContent = '172 × 172 × 120 mm';
+        hudFlange.textContent = '展开中...';
+      } else if (fPct < 80) {
+        hudState.textContent = '展开阶段 2/3 · 前组立起';
+        hudEnvelope.textContent = '172 × 172 × 199 mm';
+        hudFlange.textContent = '前组定位中...';
+      } else {
+        hudState.textContent = state.explode > 0.05 ? '爆炸装配分解视图' : '完全展开 · 拍摄就绪';
+        const depth = Math.max(199, state.extension + 24);
+        hudEnvelope.textContent = `172 × ${172 + Math.max(0, state.rise)} × ${Math.round(depth)} mm`;
+        let lensTag = '标头段';
+        if (state.extension <= 100) lensTag = '广角段 (75–90mm)';
+        else if (state.extension >= 195) lensTag = '中长焦 (210–240mm)';
+        hudFlange.textContent = `${state.extension} mm (${lensTag})`;
+      }
+    }
+
+    // =========================================================================
+    // Interaction & Animation Loop
+    // =========================================================================
+    let dragging = false, lastX = 0, lastY = 0;
+
+    canvas.addEventListener('pointerdown', e => {
+      dragging = true;
+      lastX = e.clientX;
+      lastY = e.clientY;
+      canvas.setPointerCapture(e.pointerId);
+    });
+    canvas.addEventListener('pointermove', e => {
+      if (!dragging) return;
+      const dx = e.clientX - lastX;
+      const dy = e.clientY - lastY;
+      lastX = e.clientX;
+      lastY = e.clientY;
+      state.yaw += dx * 0.009;
+      state.pitch = clamp(state.pitch + dy * 0.009, -1.35, 1.35);
+      render();
+    });
+    canvas.addEventListener('pointerup', () => { dragging = false; });
+    canvas.addEventListener('pointercancel', () => { dragging = false; });
+
+    canvas.addEventListener('wheel', e => {
+      e.preventDefault();
+      state.zoom = clamp(state.zoom * (e.deltaY > 0 ? 0.92 : 1.08), 0.55, 2.2);
+      render();
+    }, { passive: false });
+
+    canvas.addEventListener('dblclick', () => {
+      state.yaw = -0.62; state.pitch = 0.34; state.zoom = 1.05;
+      render();
+    });
+
+    // View Presets
+    const VIEW_PRESETS = {
+      iso:   { yaw: -0.62, pitch: 0.34, zoom: 1.05 },
+      side:  { yaw: -Math.PI/2, pitch: 0.04, zoom: 1.08 },
+      front: { yaw: 0, pitch: 0.05, zoom: 1.05 },
+      top:   { yaw: -0.02, pitch: 1.32, zoom: 1.02 },
+      back:  { yaw: Math.PI, pitch: 0.08, zoom: 1.08 }
+    };
+    document.querySelectorAll('.view-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const p = VIEW_PRESETS[btn.dataset.view];
+        if (!p) return;
+        state.yaw = p.yaw; state.pitch = p.pitch; state.zoom = p.zoom;
+        render();
+      });
+    });
+
+    // Sliders
+    sldFold.addEventListener('input', () => { state.animating = false; state.fold = Number(sldFold.value) / 100; render(); });
+    sldExt.addEventListener('input', () => { state.extension = Number(sldExt.value); render(); });
+    sldRise.addEventListener('input', () => { state.rise = Number(sldRise.value); render(); });
+    sldTilt.addEventListener('input', () => { state.tilt = Number(sldTilt.value); render(); });
+    sldShift.addEventListener('input', () => { state.shift = Number(sldShift.value); render(); });
+    sldExplode.addEventListener('input', () => { state.explode = Number(sldExplode.value) / 100; render(); });
+    chkLens.addEventListener('change', () => { state.showLens = chkLens.checked; render(); });
+    chkWire.addEventListener('change', () => { state.wireframe = chkWire.checked; render(); });
+
+    // Fold / Unfold Smooth Animation
+    function tickAnim() {
+      if (!state.animating) return;
+      const diff = state.animTarget - state.fold;
+      if (Math.abs(diff) < 0.008) {
+        state.fold = state.animTarget;
+        state.animating = false;
+        sldFold.value = Math.round(state.fold * 100);
+        render();
+        return;
+      }
+      state.fold += Math.sign(diff) * 0.016;
+      sldFold.value = Math.round(state.fold * 100);
+      render();
+      requestAnimationFrame(tickAnim);
+    }
+
+    btnPlayFold.addEventListener('click', () => {
+      state.explode = 0;
+      sldExplode.value = 0;
+      state.animTarget = state.fold > 0.5 ? 0 : 1;
+      state.animating = true;
+      requestAnimationFrame(tickAnim);
+    });
+
+    btnReset.addEventListener('click', () => {
+      state.animating = false;
+      state.yaw = -0.62; state.pitch = 0.34; state.zoom = 1.05;
+      state.fold = 1.0; state.extension = 150;
+      state.rise = 0; state.tilt = 0; state.shift = 0; state.explode = 0;
+      state.showLens = true; state.wireframe = false;
+      sldFold.value = 100; sldExt.value = 150;
+      sldRise.value = 0; sldTilt.value = 0; sldShift.value = 0; sldExplode.value = 0;
+      chkLens.checked = true; chkWire.checked = false;
+      render();
+    });
+
+    window.addEventListener('resize', () => { resizeCanvas(); render(); });
+    window.addEventListener('themechange', render);
+
+    // Init
+    resizeCanvas();
+    render();
+  </script>
+</body>
+</html>

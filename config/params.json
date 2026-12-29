@@ -1,0 +1,81 @@
+{
+  "project": {
+    "name": "Fold45",
+    "version": "0.2.0-ultralight",
+    "format": "4x5_inch",
+    "units": "mm"
+  },
+  "standards": {
+    "film_image_width": 121.0,
+    "film_image_height": 96.0,
+    "film_holder_width": 120.6,
+    "film_holder_length": 171.5,
+    "film_holder_thickness": 13.5,
+    "ansi_t_distance": 5.0,
+    "ansi_t_tolerance": 0.15,
+    "lens_board_type": "Linhof_Technika",
+    "lens_board_width": 96.0,
+    "lens_board_height": 99.0,
+    "lens_board_thickness": 2.0,
+    "arca_swiss_width": 38.0
+  },
+  "envelope": {
+    "folded_width": 172.0,
+    "folded_height": 172.0,
+    "folded_depth": 48.0,
+    "unfolded_bed_length": 172.0
+  },
+  "rear_standard": {
+    "outer_width": 168.0,
+    "outer_height": 168.0,
+    "frame_depth": 18.0,
+    "ground_glass_width": 127.0,
+    "ground_glass_height": 101.6,
+    "back_reversible_90deg": true,
+    "cf_plate_thickness": 2.5,
+    "alu_frame_thickness": 12.0
+  },
+  "base_bed": {
+    "width": 172.0,
+    "length": 172.0,
+    "cf_plate_thickness": 2.5,
+    "rail_spacing": 116.0,
+    "rail_width": 8.5,
+    "rail_height": 7.5,
+    "hinge_pin_diameter": 4.0
+  },
+  "front_standard": {
+    "u_frame_outer_width": 122.0,
+    "u_frame_height": 132.0,
+    "u_frame_thickness": 7.0,
+    "carrier_width": 106.0,
+    "carrier_height": 109.0,
+    "carrier_depth": 9.0
+  },
+  "bellows": {
+    "rear_opening_width": 138.0,
+    "rear_opening_height": 138.0,
+    "front_opening_width": 86.0,
+    "front_opening_height": 86.0,
+    "compressed_thickness": 18.0,
+    "pleat_count": 14
+  },
+  "kinematics": {
+    "extension_min_mm": 65.0,
+    "extension_default_mm": 150.0,
+    "extension_max_mm": 260.0,
+    "front_rise_max_mm": 32.0,
+    "front_fall_max_mm": 18.0,
+    "front_tilt_min_deg": -25.0,
+    "front_tilt_max_deg": 25.0,
+    "front_shift_max_mm": 12.0
+  },
+  "mass_budget_g": {
+    "carbon_fiber_plates": 190,
+    "cnc_aluminum_6061": 520,
+    "printed_pa12_cf": 140,
+    "bellows": 90,
+    "ground_glass_and_hardware": 150,
+    "total_target": 1090
+  }
+}
