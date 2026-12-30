@@ -83,27 +83,23 @@ def build_rear_cnc_frame(params: dict) -> PartSpec:
                 Circle(M4_TAP_D / 2.0)
         extrude(amount=9.0, mode=Mode.SUBTRACT)
 
-        # 6. Twin forward-protruding bottom hinge ears (X = ±68, Z = 0..32, Y = -5..8)
-        for sx in (-68.0, 68.0):
-            ear_plane = Plane(origin=(sx, 1.5, 0.0), x_dir=(1, 0, 0), z_dir=(0, 0, 1))
-            with BuildSketch(ear_plane):
-                RectangleRounded(14.0, 13.0, radius=2.5)
-            extrude(amount=32.0)
+        # 6. 4x M4 tapped holes on front bottom corners for bolted rear_hinge_block (x2)
+        #    Left block centered at X=-68 (holes at -74, -62); Right at X=+68 (holes at +62, +74)
+        #    Y_world = 5.0 -> local Y on plane_front (origin Y=84) is 5.0 - 84.0 = -79.0
+        hinge_bolt_pts = [(-74.0, -79.0), (-62.0, -79.0), (62.0, -79.0), (74.0, -79.0)]
+        with BuildSketch(plane_front):
+            with Locations(hinge_bolt_pts):
+                Circle(M4_TAP_D / 2.0)
+        extrude(amount=-8.0, mode=Mode.SUBTRACT)
 
-        # 7. Cross-drilled H7 reamed Ø4.02 mm hinge pin bores at (Y = 0, Z = 27)
-        pin_plane = Plane(origin=(-84.0, 0.0, 27.0), x_dir=(0, 0, 1), z_dir=(1, 0, 0))
-        with BuildSketch(pin_plane):
-            Circle(HINGE_PIN_REAM_D / 2.0)
-        extrude(amount=168.0, mode=Mode.SUBTRACT)
-
-        # 8. Top folding latch mounting recess & 2x M3 tap holes
-        top_plane = Plane(origin=(0, oh, -7.0), x_dir=(1, 0, 0), z_dir=(0, 1, 0))
+        # 7. Top folding latch mounting recess & 2x M3 tap holes
+        top_plane = Plane(origin=(0, oh, -6.0), x_dir=(1, 0, 0), z_dir=(0, 1, 0))
         with BuildSketch(top_plane):
             with Locations([(-8.0, 0.0), (8.0, 0.0)]):
                 Circle(M3_TAP_D / 2.0)
         extrude(amount=-8.0, mode=Mode.SUBTRACT)
 
-        # 9. CNC Weight-Reduction Pockets (leaves >=2.0mm walls & solid bolt bosses)
+        # 8. CNC Weight-Reduction Pockets (leaves >=2.0mm walls & solid bolt bosses)
         #    a) Outer perimeter pockets milled 8.5 mm deep from front face (Z = 0 -> -8.5)
         side_pocket_y = [-54.0, -20.0, 20.0, 54.0]
         tb_pocket_x = [-42.0, -14.0, 14.0, 42.0]
@@ -127,10 +123,51 @@ def build_rear_cnc_frame(params: dict) -> PartSpec:
 
     return PartSpec(
         name="rear_cnc_frame",
-        title="后组 CNC 极致轻量化主框架（12mm厚，含减重槽、Graflok 口与铰链耳）",
+        title="后组 CNC 平板轻量化主框架（12mm厚，分体铰链省料版）",
         material="CNC 6061-T6 铝合金",
-        process="3轴 CNC 铣削 + 硬质阳极氧化黑",
+        process="3轴 CNC 铣削 + 喷砂阳极氧化黑",
         qty=1,
+        solid=bp.part,
+    )
+
+
+def build_rear_hinge_block(params: dict) -> PartSpec:
+    """Bolted CNC aluminum bottom hinge block (qty 2, left & right at X = ±68 mm).
+
+    Splitting hinge ears from rear_cnc_frame cuts the rear frame raw aluminum stock
+    thickness from 46 mm down to 12 mm (saving ~¥150-220 on JLCPCB CNC).
+    """
+    p_base = Plane(origin=(0, 5.3, 0.0), x_dir=(1, 0, 0), z_dir=(0, 0, 1))
+    with BuildPart() as bp:
+        # Mounting flange (22 x 10 x 6 mm, Y = 0.3..10.3, Z = 0..6)
+        with BuildSketch(p_base):
+            RectangleRounded(22.0, 10.0, radius=1.8)
+        extrude(amount=6.0)
+
+        # Forward hinge tongue (12 x 10 x 25 mm, Y = 0.3..10.3, Z = 6..31)
+        p_tongue = Plane(origin=(0, 5.3, 6.0), x_dir=(1, 0, 0), z_dir=(0, 0, 1))
+        with BuildSketch(p_tongue):
+            RectangleRounded(12.0, 10.0, radius=2.0)
+        extrude(amount=25.0)
+
+        # 2x M4 clearance holes through mounting flange (X_local = ±6 -> X_world = ±62, ±74)
+        with BuildSketch(p_base):
+            with Locations([(-6.0, -0.3), (6.0, -0.3)]):
+                Circle(M4_CLEARANCE_D / 2.0)
+        extrude(amount=6.0, mode=Mode.SUBTRACT)
+
+        # Cross-drilled H7 reamed Ø4.02 mm hinge pin bore at (Y = 4.5, Z = 27.0)
+        pin_plane = Plane(origin=(-8.0, 4.5, 27.0), x_dir=(0, 0, 1), z_dir=(1, 0, 0))
+        with BuildSketch(pin_plane):
+            Circle(HINGE_PIN_REAM_D / 2.0)
+        extrude(amount=16.0, mode=Mode.SUBTRACT)
+
+    return PartSpec(
+        name="rear_hinge_block",
+        title="后组底部分体式 CNC 铰链座（双 M4 螺接）",
+        material="CNC 6061-T6 铝合金",
+        process="3轴 CNC 铣削 + 喷砂阳极氧化黑",
+        qty=2,
         solid=bp.part,
     )
 
@@ -218,6 +255,7 @@ def build_all(params: dict | None = None) -> list[PartSpec]:
     params = params or load_params()
     return [
         build_rear_cnc_frame(params),
+        build_rear_hinge_block(params),
         build_graflok_back_plate(params),
         build_ground_glass_frame(params),
     ]

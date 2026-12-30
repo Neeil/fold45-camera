@@ -27,7 +27,7 @@ HARDWARE_BOM: list[tuple[str, str, int, float, str]] = [
     ("Ø4×18 mm TC4(Gr5) 钛合金圆柱定位销", "DIN 6325 / m6 精度，PVD 黑色", 4, 4.0, "底板主铰链 ×2 + 前组 U 型架铰链 ×2"),
     ("M3×8 mm TC4(Gr5) 钛合金杯头内六角螺丝", "DIN 912 PVD 哑光黑（备品 +4 颗建议买 32 颗）", 28, 9.5, "双导轨、皮腔卡框、前横梁、螺母座、止推座固定"),
     ("M3×6 mm TC4(Gr5) 钛合金凹端紧定螺钉", "DIN 916 钛本色/黑钛", 5, 0.9, "调焦手轮与锁紧旋钮锁轴"),
-    ("M4×10 mm TC4(Gr5) 钛合金沉头内六角螺丝", "DIN 7991 PVD 哑光黑", 8, 4.6, "Arca-Swiss 燕尾底板 ×4 + 限位撑杆铰轴 ×4"),
+    ("M4×10/12 mm TC4(Gr5) 钛合金内六角螺丝", "DIN 7991 沉头×8 + DIN 912 杯头×4，PVD 哑光黑", 12, 7.2, "Arca-Swiss 底板×4 + 限位撑杆×4 + 分体铰链座×4"),
     ("M6×16 mm TC4(Gr5) 钛合金滚花手拧锁紧螺丝", "配尼龙防刮垫片，阳极氧化钛金/黑", 2, 11.5, "前组 U 型架两侧升降与中心轴俯仰锁紧"),
     ("4×5 硼硅酸毛玻璃 + 超薄菲涅尔增亮屏", "127.0 × 101.6 × 2.0 mm（磨砂面朝前）", 1, 58.0, "精确贴合 5.00 mm ANSI T-Distance 基准面"),
     ("定制 4×5 锥形超薄防漏光皮腔", "后端 138×138 mm → 前端 86×86 mm，拉伸 260 mm / 压缩 ≤18 mm", 1, 82.0, "双层超轻防漏光合成布，粘接于前后 PA12-CF 卡框"),
@@ -64,6 +64,8 @@ def get_unfolded_instances(parts: dict[str, PartSpec], params: dict) -> list[tup
     return [
         # Rear Standard & International Back
         ("rear_cnc_frame", parts["rear_cnc_frame"].solid.moved(ident)),
+        ("rear_hinge_block_L", parts["rear_hinge_block"].solid.moved(Location((-68.0, 0.0, 0.0)))),
+        ("rear_hinge_block_R", parts["rear_hinge_block"].solid.moved(Location(( 68.0, 0.0, 0.0)))),
         ("graflok_back_plate", parts["graflok_back_plate"].solid.moved(ident)),
         ("ground_glass_frame", parts["ground_glass_frame"].solid.moved(ident)),
         ("rear_bellows_frame", parts["rear_bellows_frame"].solid.moved(ident)),
@@ -107,6 +109,8 @@ def get_folded_instances(parts: dict[str, PartSpec], params: dict) -> list[tuple
     return [
         # Rear Standard
         ("rear_cnc_frame", parts["rear_cnc_frame"].solid.moved(ident)),
+        ("rear_hinge_block_L", parts["rear_hinge_block"].solid.moved(Location((-68.0, 0.0, 0.0)))),
+        ("rear_hinge_block_R", parts["rear_hinge_block"].solid.moved(Location(( 68.0, 0.0, 0.0)))),
         ("graflok_back_plate", parts["graflok_back_plate"].solid.moved(ident)),
         ("ground_glass_frame", parts["ground_glass_frame"].solid.moved(ident)),
         ("rear_bellows_frame", parts["rear_bellows_frame"].solid.moved(ident)),
