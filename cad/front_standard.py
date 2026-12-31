@@ -36,65 +36,60 @@ from cad.common import (
 
 
 def build_front_carriage(params: dict) -> PartSpec:
-    """CNC 6061-T6 aluminum dual-rail sliding carriage with U-frame pivot clevis."""
+    """HP MJF PA12 bridge plate bolted directly onto twin standard MGN7H linear carriage blocks.
+
+    MGN7H block top face sits at Y = 8.0 mm with 4x M2 tapped holes (12.0 x 13.0 mm pattern)
+    centered on each rail (X = ±58 mm). Bridge spans Y = [8.0, 12.5], Z = [-12, +12].
+    """
     bed = params["base_bed"]
     rail_x = bed["rail_spacing"] / 2.0  # 58.0 mm
-    rw = bed["rail_width"]              # 10.0 mm
-    width = 132.0
-    depth = 22.0
-    height = 8.0
+    y_bot = bed["mgn7_stack_height"]    # 8.0 mm (top of MGN7H carriage blocks)
+    thick = 4.5                         # Y = 8.0..12.5
+    width = 136.0
+    depth = 24.0                        # Z = -12..+12
 
-    # Extrude along +Z from Z = -11..+11, Y = 4..12
-    p_start = Plane(origin=(0, 8.0, -depth / 2.0), x_dir=(1, 0, 0), z_dir=(0, 0, 1))
+    # 1. Main bridge plate sitting flush on top of twin MGN7H blocks (Y = 8.0..12.5)
+    p_bot = Plane(origin=(0, y_bot, 0.0), x_dir=(1, 0, 0), z_dir=(0, -1, 0))
     with BuildPart() as bp:
-        with BuildSketch(p_start):
-            RectangleRounded(width, height, radius=1.5)
-            # Twin precision rail guide channels on bottom (X = ±58, Y = 4..8.2)
-            with Locations([(-rail_x, -2.0), (rail_x, -2.0)]):
-                Rectangle(rw + 2 * FIT_CLEARANCE, 4.4, mode=Mode.SUBTRACT)
-            # Central Tr8 leadscrew clearance arch centered at Y = 4.5 mm (local Y = -3.5)
-            with Locations([(0.0, -3.5)]):
-                Circle(4.8, mode=Mode.SUBTRACT)
-        extrude(amount=depth)
+        with BuildSketch(p_bot):
+            RectangleRounded(width, depth, radius=2.0)
+            # 8x M2 clearance holes (Ø2.4) matching twin MGN7H blocks (B=12.0 x C=13.0 mm)
+            m2_pts = [
+                (sx + dx, dz)
+                for sx in (-rail_x, rail_x)
+                for dx in (-6.0, 6.0)
+                for dz in (-6.5, 6.5)
+            ]
+            with Locations(m2_pts):
+                Circle(2.4 / 2.0, mode=Mode.SUBTRACT)
+        extrude(amount=-thick)  # extrudes along +Y (8.0 -> 12.5)
 
-        # 2x M3 tapped holes on front face (Z = +11) for leadscrew_nut_block
-        p_front = Plane(origin=(0, 8.0, depth / 2.0), x_dir=(1, 0, 0), z_dir=(0, 0, 1))
+        # 2. Central downward boss for front leadscrew_nut_block mounting (Z = 0..12, Y = 8.0..12.5)
+        #    2x M3 heat-set insert bores on front face (Z = +12) at X = ±9.5, Y = 10.2
+        p_front = Plane(origin=(0, 10.2, depth / 2.0), x_dir=(1, 0, 0), z_dir=(0, 0, 1))
         with BuildSketch(p_front):
             with Locations([(-9.5, 0.0), (9.5, 0.0)]):
-                Circle(M3_TAP_D / 2.0)
-        extrude(amount=-8.0, mode=Mode.SUBTRACT)
+                Circle(4.2 / 2.0)
+        extrude(amount=-6.0, mode=Mode.SUBTRACT)
 
-        # Twin pivot clevis ears on top for U-frame folding hinge (X = ±62, Y = 12..19)
+        # 3. Twin pivot clevis ears on top for CNC U-frame folding hinge (X = ±62, Y = 12.5..19.0)
         for sx in (-62.0, 62.0):
-            ear_p = Plane(origin=(sx, 15.0, -6.0), x_dir=(1, 0, 0), z_dir=(0, 0, 1))
+            ear_p = Plane(origin=(sx, 15.75, -6.0), x_dir=(1, 0, 0), z_dir=(0, 0, 1))
             with BuildSketch(ear_p):
-                RectangleRounded(7.0, 8.0, radius=1.5)
+                RectangleRounded(7.0, 6.5, radius=1.5)
             extrude(amount=12.0)
 
-        # Cross-drilled hinge pin bores at Y = 15, Z = 0
+        # 4. Cross-drilled Ø4.02 mm hinge pin bores at Y = 15.0, Z = 0
         pin_p = Plane(origin=(-70.0, 15.0, 0.0), x_dir=(0, 0, 1), z_dir=(1, 0, 0))
         with BuildSketch(pin_p):
             Circle(HINGE_PIN_REAM_D / 2.0)
         extrude(amount=140.0, mode=Mode.SUBTRACT)
 
-        # Side carriage lock M4 tapped hole (right side)
-        lock_p = Plane(origin=(width / 2.0, 8.0, 0.0), x_dir=(0, 0, 1), z_dir=(1, 0, 0))
-        with BuildSketch(lock_p):
-            Circle(M4_TAP_D / 2.0)
-        extrude(amount=-12.0, mode=Mode.SUBTRACT)
-
-        # CNC top lightening pockets between center screw boss and twin rails
-        top_p = Plane(origin=(0, 12.0, 0.0), x_dir=(1, 0, 0), z_dir=(0, -1, 0))
-        with BuildSketch(top_p):
-            with Locations([(-34.0, 0.0), (34.0, 0.0)]):
-                RectangleRounded(32.0, 14.0, radius=3.5)
-        extrude(amount=5.0, mode=Mode.SUBTRACT)
-
     return PartSpec(
         name="front_carriage",
-        title="CNC 轻量化双导轨前组滑台（含减重槽与铰链支耳）",
-        material="CNC 6061-T6 铝合金",
-        process="3轴 CNC 铣削 + 硬质阳极氧化黑",
+        title="MGN7H 双滑块桥接座（含 U 型架铰链支耳，PA12 MJF）",
+        material="PA12-CF 3D打印",
+        process="HP MJF / SLS 3D打印 (PA12)",
         qty=1,
         solid=bp.part,
     )

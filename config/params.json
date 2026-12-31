@@ -1,7 +1,7 @@
 {
   "project": {
     "name": "Fold45",
-    "version": "0.2.0-ultralight",
+    "version": "0.3.0-mgn7-value",
     "format": "4x5_inch",
     "units": "mm"
   },
@@ -39,9 +39,12 @@
     "width": 172.0,
     "length": 172.0,
     "cf_plate_thickness": 2.5,
+    "rail_type": "MGN7H-150",
     "rail_spacing": 116.0,
-    "rail_width": 8.5,
-    "rail_height": 7.5,
+    "rail_width": 7.0,
+    "rail_height": 4.8,
+    "rail_length": 150.0,
+    "mgn7_stack_height": 8.0,
     "hinge_pin_diameter": 4.0
   },
   "front_standard": {

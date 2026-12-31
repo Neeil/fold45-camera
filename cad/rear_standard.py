@@ -164,9 +164,9 @@ def build_rear_hinge_block(params: dict) -> PartSpec:
 
     return PartSpec(
         name="rear_hinge_block",
-        title="后组底部分体式 CNC 铰链座（双 M4 螺接）",
-        material="CNC 6061-T6 铝合金",
-        process="3轴 CNC 铣削 + 喷砂阳极氧化黑",
+        title="后组底部分体式铰链座（双 M4 螺接，PA12 MJF / 可选 SLM 铝）",
+        material="PA12-CF 3D打印",
+        process="HP MJF / SLS 3D打印 (PA12)",
         qty=2,
         solid=bp.part,
     )

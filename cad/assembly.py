@@ -20,17 +20,20 @@ from build123d import Compound, Location, Part, Rotation, export_step
 from cad import base_bed, bellows_frames, focus_drive, front_standard, mechanisms, rear_standard
 from cad.common import EXPORTS_DIR, PartSpec, ensure_export_dirs, export_part_files, load_params
 
-# Standard off-the-shelf hardware & optical procurement BOM (TC4 Grade 5 Titanium Upgraded)
+# Standard off-the-shelf hardware & optical procurement BOM (MGN7H + TC4 Titanium Value Edition)
 HARDWARE_BOM: list[tuple[str, str, int, float, str]] = [
-    ("Tr8×2 7075-T6 铝合金硬质氧化梯形丝杆", "Ø8 mm × 180 mm，导程 2 mm（可选 TC4 钛丝杆）", 1, 21.0, "底座中心精密微调对焦传动（比不锈钢轻 35g）"),
+    ("MGN7H-150 微型精密直线导轨 + 加长滑块", "导轨 7×4.8×150mm (15mm孔距) + MGN7H 滑块", 2, 94.0, "双滚珠导轨精密对焦，零虚位且免 CNC 铣轨"),
+    ("通用 60×38 mm 轻量化 Arca-Swiss 快装板", "38mm 标准燕尾，带 1/4\"-20 中心槽", 1, 32.0, "直装碳纤底板下方，免 CNC 铣燕尾与英制攻丝"),
+    ("Tr8×2 7075-T6 铝合金硬质氧化梯形丝杆", "Ø8 mm × 180 mm，导程 2 mm（可选 TC4 钛丝杆）", 1, 21.0, "底座中心精密微调对焦传动"),
     ("Ø8×12×6 POM/自润滑铜套 或 688ZZ 轴承", "内径 8 mm，外径 12/16 mm", 2, 10.0, "底板前横梁与后端止推座丝杆支撑"),
     ("Ø4×18 mm TC4(Gr5) 钛合金圆柱定位销", "DIN 6325 / m6 精度，PVD 黑色", 4, 4.0, "底板主铰链 ×2 + 前组 U 型架铰链 ×2"),
-    ("M3×8 mm TC4(Gr5) 钛合金杯头内六角螺丝", "DIN 912 PVD 哑光黑（备品 +4 颗建议买 32 颗）", 28, 9.5, "双导轨、皮腔卡框、前横梁、螺母座、止推座固定"),
+    ("M2×6 mm TC4 钛合金 / 304 发黑杯头螺丝", "DIN 912（含 M2 螺母 ×20，建议买 35 套）", 28, 3.8, "MGN7 导轨固定 ×20 + MGN7H 滑块锁桥接座 ×8"),
+    ("M3×8 mm TC4(Gr5) 钛合金杯头内六角螺丝", "DIN 912 PVD 哑光黑（备品建议买 25 颗）", 18, 6.2, "皮腔卡框、前横梁、螺母座、止推座、顶部锁扣固定"),
     ("M3×6 mm TC4(Gr5) 钛合金凹端紧定螺钉", "DIN 916 钛本色/黑钛", 5, 0.9, "调焦手轮与锁紧旋钮锁轴"),
-    ("M4×10/12 mm TC4(Gr5) 钛合金内六角螺丝", "DIN 7991 沉头×8 + DIN 912 杯头×4，PVD 哑光黑", 12, 7.2, "Arca-Swiss 底板×4 + 限位撑杆×4 + 分体铰链座×4"),
+    ("M4×10/12 mm TC4(Gr5) 钛合金内六角螺丝", "DIN 7991 沉头×6 + DIN 912 杯头×4，PVD 黑", 10, 6.0, "Arca 防转×2 + 限位撑杆×4 + 分体铰链座×4"),
     ("M6×16 mm TC4(Gr5) 钛合金滚花手拧锁紧螺丝", "配尼龙防刮垫片，阳极氧化钛金/黑", 2, 11.5, "前组 U 型架两侧升降与中心轴俯仰锁紧"),
     ("4×5 硼硅酸毛玻璃 + 超薄菲涅尔增亮屏", "127.0 × 101.6 × 2.0 mm（磨砂面朝前）", 1, 58.0, "精确贴合 5.00 mm ANSI T-Distance 基准面"),
-    ("定制 4×5 锥形超薄防漏光皮腔", "后端 138×138 mm → 前端 86×86 mm，拉伸 260 mm / 压缩 ≤18 mm", 1, 82.0, "双层超轻防漏光合成布，粘接于前后 PA12-CF 卡框"),
+    ("定制 4×5 锥形超薄防漏光皮腔", "后端 138×138 mm → 前端 86×86 mm，拉伸 260 mm / 压缩 ≤18 mm", 1, 82.0, "双层超轻防漏光合成布，粘接于前后 PA12 卡框"),
     ("1.0 mm 黑色植绒消光遮光条", "宽 4 mm × 长 1.2 m 背胶", 1, 4.5, "贴合镜头板槽与旋转后背迷宫缝防漏光"),
 ]
 
@@ -58,8 +61,11 @@ def get_unfolded_instances(parts: dict[str, PartSpec], params: dict) -> list[tup
     bed_loc = Location((0, 0, hinge_z))
     front_loc = Location((0, 0, front_z))
 
-    # Folding strut angle from rear side boss (Y=62, Z=0) to bed side (Y=3, Z=86)
-    strut_deg = math.degrees(math.atan2(3.0 - 62.0, 86.0 - 0.0))  # ~ -34.45 deg
+    mgn7_rail = base_bed.build_mgn7_rail_ref()
+    mgn7h_block = base_bed.build_mgn7h_block_ref()
+    arca_plate = base_bed.build_arca_plate_ref(params)
+
+    strut_deg = math.degrees(math.atan2(3.0 - 62.0, 86.0 - 0.0))
 
     return [
         # Rear Standard & International Back
@@ -72,18 +78,20 @@ def get_unfolded_instances(parts: dict[str, PartSpec], params: dict) -> list[tup
         ("top_folding_latch", parts["top_folding_latch"].solid.moved(ident)),
         ("graflok_lock_top", parts["graflok_slide_lock"].solid.moved(Location((0, 148.0, -15.5)))),
         ("graflok_lock_bot", parts["graflok_slide_lock"].solid.moved(Location((0,  20.0, -15.5)))),
-        # Base Bed & Focus Drive
+        # Base Bed, Standard MGN7-150 Rails, Generic Arca Plate & Focus Drive
         ("base_bed_cf_plate", parts["base_bed_cf_plate"].solid.moved(bed_loc)),
-        ("linear_rail_L", parts["linear_rail"].solid.moved(bed_loc * Location((-rail_x, 0, 0)))),
-        ("linear_rail_R", parts["linear_rail"].solid.moved(bed_loc * Location(( rail_x, 0, 0)))),
-        ("arca_tripod_plate", parts["arca_tripod_plate"].solid.moved(bed_loc)),
+        ("mgn7_rail_L_ref", mgn7_rail.moved(bed_loc * Location((-rail_x, 0, 0)))),
+        ("mgn7_rail_R_ref", mgn7_rail.moved(bed_loc * Location(( rail_x, 0, 0)))),
+        ("arca_plate_ref", arca_plate.moved(bed_loc)),
         ("bed_front_endcap", parts["bed_front_endcap"].solid.moved(bed_loc)),
         ("leadscrew_rear_block", parts["leadscrew_rear_block"].solid.moved(bed_loc)),
         ("focus_drive_wheel", parts["focus_drive_wheel"].solid.moved(bed_loc)),
-        # Twin 90-deg Folding Bed Struts (mounted outside rear frame X = ±84.5..87.5)
+        # Twin 3K Carbon Folding Bed Struts
         ("folding_strut_L", parts["folding_bed_strut"].solid.moved(Location((-87.5, 62.0, 0.0)) * Rotation(-strut_deg, 0, 0))),
         ("folding_strut_R", parts["folding_bed_strut"].solid.moved(Location(( 84.5, 62.0, 0.0)) * Rotation(-strut_deg, 0, 0))),
-        # Front Standard & Focus Nut Carrier
+        # Front Standard & MGN7H Carriage Blocks
+        ("mgn7h_block_L_ref", mgn7h_block.moved(front_loc * Location((-rail_x, 0, 0)))),
+        ("mgn7h_block_R_ref", mgn7h_block.moved(front_loc * Location(( rail_x, 0, 0)))),
         ("front_carriage", parts["front_carriage"].solid.moved(front_loc)),
         ("leadscrew_nut_block", parts["leadscrew_nut_block"].solid.moved(front_loc)),
         ("front_u_frame", parts["front_u_frame"].solid.moved(front_loc)),
@@ -101,10 +109,11 @@ def get_folded_instances(parts: dict[str, PartSpec], params: dict) -> list[tuple
     rail_x = params["base_bed"]["rail_spacing"] / 2.0
 
     ident = Location()
-    # Bed rotated -90 deg around X at hinge (0, 0, 27) -> stands vertically at Z = 27..29.5
     bed_folded = Location((0, 0, hinge_z)) * Rotation(-90, 0, 0)
-    # Front standard stowed inside bellows cavity at Z = 13.5
     front_tucked = Location((0, 0, 13.5))
+
+    mgn7_rail = base_bed.build_mgn7_rail_ref()
+    arca_plate = base_bed.build_arca_plate_ref(params)
 
     return [
         # Rear Standard
@@ -117,14 +126,14 @@ def get_folded_instances(parts: dict[str, PartSpec], params: dict) -> list[tuple
         ("top_folding_latch", parts["top_folding_latch"].solid.moved(ident)),
         ("graflok_lock_top", parts["graflok_slide_lock"].solid.moved(Location((0, 148.0, -15.5)))),
         ("graflok_lock_bot", parts["graflok_slide_lock"].solid.moved(Location((0,  20.0, -15.5)))),
-        # Folded vertical carbon base bed (acts as rigid front cover)
+        # Folded vertical carbon base bed (with MGN7-150 rails & generic Arca plate)
         ("base_bed_cf_plate", parts["base_bed_cf_plate"].solid.moved(bed_folded)),
-        ("linear_rail_L", parts["linear_rail"].solid.moved(bed_folded * Location((-rail_x, 0, 0)))),
-        ("linear_rail_R", parts["linear_rail"].solid.moved(bed_folded * Location(( rail_x, 0, 0)))),
-        ("arca_tripod_plate", parts["arca_tripod_plate"].solid.moved(bed_folded)),
+        ("mgn7_rail_L_ref", mgn7_rail.moved(bed_folded * Location((-rail_x, 0, 0)))),
+        ("mgn7_rail_R_ref", mgn7_rail.moved(bed_folded * Location(( rail_x, 0, 0)))),
+        ("arca_plate_ref", arca_plate.moved(bed_folded)),
         ("bed_front_endcap", parts["bed_front_endcap"].solid.moved(bed_folded)),
         ("leadscrew_rear_block", parts["leadscrew_rear_block"].solid.moved(bed_folded)),
-        # Twin Struts folded vertically along rear frame sides
+        # Twin Carbon Struts folded vertically along rear frame sides
         ("folding_strut_L", parts["folding_bed_strut"].solid.moved(Location((-87.5, 160.0, 2.0)) * Rotation(90, 0, 0))),
         ("folding_strut_R", parts["folding_bed_strut"].solid.moved(Location(( 84.5, 160.0, 2.0)) * Rotation(90, 0, 0))),
         # Front lens carrier + U-frame stowed cleanly inside cavity
